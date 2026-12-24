@@ -233,15 +233,32 @@ setInterval(() => { // reconcile ทุกคืนเวลา 02:00 (เวล
   exporter.cleanup();
 }, 10 * 60 * 1000).unref();
 
-auth.ensureAdmin().then((password) => {
-  const server = app.listen(PORT, () => {
-    aggregate.runIncremental(db);
-    console.log(`\n  เครื่องนี้:            http://localhost:${PORT}`);
-    for (const n of Object.values(os.networkInterfaces()).flat())
-      if (n.family === 'IPv4' && !n.internal) console.log(`  เครื่องอื่นในวง Wi-Fi: http://${n.address}:${PORT}`);
-    if (password) console.log(`\n  บัญชีแรก  ผู้ใช้: admin  รหัสผ่าน: ${password}\n  (แสดงครั้งเดียว ควรเปลี่ยนหลังเข้าสู่ระบบ)`);
-    console.log('');
-  });
+auth.ensureAdmin().then(async (password) => {
+  const resetPassword = process.env.ADMIN_RESET_PASSWORD;
+
+  if (resetPassword) {
+    if (resetPassword.length < 12) {
+      throw new Error('Admin password must be at least 12 characters');
+    }
+
+    const admin = db.prepare(
+      "SELECT id FROM users WHERE username='admin'"
+    ).get();
+
+    if (admin) {
+      await auth.setPassword(admin.id, resetPassword);
+      auth.setActive(admin.id, true);
+    } else {
+      await auth.createUser({
+        username: 'admin',
+        password: resetPassword,
+        role: 'admin'
+      });
+    }
+
+    password = null;
+    console.log('Admin password reset successfully');
+  }
   server.requestTimeout = 30_000;
   // ปิดอย่างนุ่มนวล: หยุดรับคำขอใหม่ รอคำขอที่ค้าง แล้วจึงออก
   for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => {
