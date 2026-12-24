@@ -233,6 +233,7 @@ setInterval(() => { // reconcile ทุกคืนเวลา 02:00 (เวล
   exporter.cleanup();
 }, 10 * 60 * 1000).unref();
 
+
 auth.ensureAdmin().then(async (password) => {
   const resetPassword = process.env.ADMIN_RESET_PASSWORD;
 
@@ -259,10 +260,26 @@ auth.ensureAdmin().then(async (password) => {
     password = null;
     console.log('Admin password reset successfully');
   }
-  server.requestTimeout = 30_000;
-  // ปิดอย่างนุ่มนวล: หยุดรับคำขอใหม่ รอคำขอที่ค้าง แล้วจึงออก
-  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => {
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 5000).unref();
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    aggregate.runIncremental(db);
+
+    console.log(`Server running on port ${PORT}`);
+
+    if (password) {
+      console.log('Admin account created');
+    }
   });
+
+  server.requestTimeout = 30_000;
+
+  for (const sig of ['SIGINT', 'SIGTERM']) {
+    process.once(sig, () => {
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 5000).unref();
+    });
+  }
+}).catch((err) => {
+  console.error('Startup error:', err.message);
+  process.exit(1);
 });
