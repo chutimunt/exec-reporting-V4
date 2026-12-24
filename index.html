@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>รายงานผู้บริหาร — Reporting & Aggregation Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">ข้ามไปเนื้อหา</a>
+
+<section class="login" id="loginView" hidden>
+  <form id="loginForm">
+    <h1>รายงานผู้บริหาร</h1>
+    <label>ชื่อผู้ใช้ <input name="username" autocomplete="username" required></label>
+    <label>รหัสผ่าน <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">เข้าสู่ระบบ</button>
+    <p class="neg" id="loginError" role="alert"></p>
+  </form>
+</section>
+
+<div id="appView" hidden>
+<header class="top">
+  <div class="title">
+    <h1>รายงานผู้บริหาร</h1>
+    <p id="scopeText"></p>
+  </div>
+  <div class="controls">
+    <span id="who"></span>
+    <button id="btnPw" type="button">เปลี่ยนรหัสผ่าน</button>
+    <button id="btnOut" type="button">ออกจากระบบ</button>
+  </div>
+</header>
+<nav class="tabs" id="tabs">
+  <a href="#overview">ภาพรวม</a>
+  <a href="#sales" data-roles="admin executive manager">บันทึกการขาย</a>
+  <a href="#daily">ยอดรายวัน</a>
+  <a href="#compare">เปรียบเทียบสาขา</a>
+  <a href="#manage" data-roles="admin executive">สาขาและสินค้า</a>
+  <a href="#export" data-roles="admin executive manager">ส่งออกไฟล์</a>
+  <a href="#system" data-roles="admin executive">ระบบข้อมูล</a>
+  <a href="#users" data-roles="admin">ผู้ใช้</a>
+</nav>
+<div class="filters" id="filters">
+  <label id="branchWrap">สาขา <select id="branchSel"></select></label>
+  <label id="dateWrap">วันที่ <input type="date" id="daySel"></label>
+  <div class="seg" id="seg" role="group" aria-label="ช่วงเวลา">
+    <button type="button" data-days="7">7 วัน</button>
+    <button type="button" data-days="30" class="on">30 วัน</button>
+    <button type="button" data-days="90">90 วัน</button>
+  </div>
+</div>
+<div class="fresh" id="fresh" role="status"></div>
+<p class="fresh neg" id="error" role="alert"></p>
+
+<main id="main">
+  <div class="page" id="p-overview">
+    <section class="kpis" id="kpis" aria-label="ตัวชี้วัดหลัก"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>ยอดขายรายวัน</h2><p class="note" id="chartNote"></p></div>
+      <div class="chart" id="chart"></div>
+    </section>
+    <section class="panel"><div class="panel-head"><h2>สินค้าขายดี</h2></div><ol class="rank" id="topList"></ol></section>
+  </div>
+
+  <div class="page pos-page" id="p-sales">
+    <section class="panel">
+      <div class="panel-head"><h2>เลือกสินค้า</h2><input type="search" id="find" placeholder="ค้นหาสินค้า" aria-label="ค้นหาสินค้า"></div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <form class="panel basket" id="saleForm">
+      <h2>บิลนี้</h2>
+      <label>สาขา <select id="saleBranch" required></select></label>
+      <label>วันที่ขาย <input type="date" id="saleDate" required></label>
+      <ul id="cart"></ul>
+      <div class="total"><span>รวม</span><strong id="cartTotal"></strong></div>
+      <button class="primary" id="saleBtn">บันทึกการขาย</button>
+    </form>
+    <section class="panel wide"><div class="panel-head"><h2>รายการล่าสุด</h2></div><div class="scroll"><table id="saleTbl"></table></div></section>
+  </div>
+
+  <div class="page" id="p-manage">
+    <section class="panel">
+      <div class="panel-head"><h2>สาขา</h2></div>
+      <form class="exform" id="branchForm"><label>ชื่อสาขาใหม่ <input name="name" required maxlength="60"></label><button class="primary">เพิ่มสาขา</button></form>
+      <table id="bTbl"></table>
+      <div class="actions" id="archived"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>สินค้า</h2></div>
+      <form class="exform" id="prodForm"><label>ชื่อสินค้า <input name="name" required maxlength="60"></label><label>หมวด <input name="category" required maxlength="60"></label><label>ราคา (บาท) <input name="price" type="number" min="0.01" step="0.01" required></label><button class="primary">เพิ่มสินค้า</button></form>
+      <div class="scroll"><table id="pTbl"></table></div>
+    </section>
+    <section class="panel" id="clearBox">
+      <div class="panel-head"><h2>เริ่มใช้ข้อมูลจริง</h2></div>
+      <p class="note">ลบยอดขายทั้งหมดรวมข้อมูลจำลอง สาขา สินค้า และผู้ใช้ยังอยู่ กู้คืนไม่ได้</p>
+      <form class="exform" id="clearForm"><label>พิมพ์คำว่า ลบ เพื่อยืนยัน <input name="confirm" required></label><button class="danger">ลบยอดขายทั้งหมด</button></form>
+    </section>
+  </div>
+
+  <div class="page" id="p-daily">
+    <section class="kpis" id="dayKpis"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>ยอดแต่ละสาขา</h2><p class="note" id="dayNote"></p></div>
+      <div class="scroll"><table id="dayTbl"></table></div>
+    </section>
+  </div>
+
+  <div class="page" id="p-compare">
+    <section class="kpis" id="cmpKpis"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>สรุปเปรียบเทียบ</h2><p class="note" id="cmpNote"></p></div>
+      <div class="scroll"><table id="branchTbl"></table></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>ยอดรายวันแยกสาขา</h2><p class="note">ตัวหนา = สาขาที่ขายสูงสุดของวันนั้น</p></div>
+      <div class="scroll tall"><table id="matrixTbl"></table></div>
+    </section>
+  </div>
+
+  <div class="page" id="p-export">
+    <section class="panel">
+      <div class="panel-head"><h2>ส่งออกไฟล์</h2><p class="note">ใช้ช่วงเวลาและสาขาที่เลือกด้านบน</p></div>
+      <form id="exForm" class="exform">
+        <label>รายงาน <select id="exType"></select></label>
+        <label class="fmt">รูปแบบไฟล์ <select id="exFormat"></select></label>
+        <button type="submit" class="primary">สร้างไฟล์</button>
+      </form>
+      <p class="note" id="exHint"></p>
+      <ul class="jobs" id="jobs"></ul>
+    </section>
+  </div>
+
+  <div class="page" id="p-system">
+    <section class="panel">
+      <div class="panel-head"><h2>สถานะ Pipeline</h2><p class="note">ข้อมูลดิบ → ตารางสรุป</p></div>
+      <dl class="stats" id="pipeStats"></dl>
+      <div class="actions">
+        <button id="btnSim">จำลองออเดอร์ใหม่ 25 รายการ</button>
+        <button id="btnAgg">สรุปข้อมูลตอนนี้</button>
+        <button id="btnRec">ตรวจยอดเทียบข้อมูลดิบ</button>
+      </div>
+      <ul class="log" id="log" aria-live="polite"></ul>
+    </section>
+    <section class="panel"><div class="panel-head"><h2>ต้นทุนรายสาขา</h2></div><p class="note" id="usageNote"></p><div class="scroll"><table id="usageTbl"></table></div></section>
+  </div>
+
+  <div class="page" id="p-users">
+    <section class="panel">
+      <div class="panel-head"><h2>เพิ่มผู้ใช้</h2></div>
+      <form id="userForm" class="exform">
+        <label>ชื่อผู้ใช้ <input name="username" autocomplete="off" required></label>
+        <label>รหัสผ่านเริ่มต้น (8 ตัวขึ้นไป) <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label>สิทธิ์ <select name="role" id="roleSel"></select></label>
+        <label>สาขา <select name="branchId" id="userBranch"></select></label>
+        <button class="primary">เพิ่มผู้ใช้</button>
+      </form>
+      <p class="note" id="userHint" role="status"></p>
+      <div class="scroll"><table id="userTbl"></table></div>
+    </section>
+  </div>
+</main>
+</div>
+
+<dialog id="pwDlg">
+  <form id="pwForm" class="pwform">
+    <h2 id="pwTitle">เปลี่ยนรหัสผ่าน</h2>
+    <label id="curWrap">รหัสผ่านเดิม <input name="current" type="password" autocomplete="current-password"></label>
+    <label>รหัสผ่านใหม่ <input name="next" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="neg" id="pwError" role="alert"></p>
+    <div class="actions"><button class="primary">บันทึก</button><button type="button" id="pwCancel">ยกเลิก</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+<div class="tip" id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
